@@ -25,6 +25,19 @@
    "meta": "songs/cristo%2Btudo-e-teu_fhop/cristo%2Btudo-e-teu_fhop.json",
    "key": "A",
    "bpm": 67.5
+  },
+  {
+   "id": "santo-pra-sempre_gabriel-guedes",
+   "name": "Santo Pra Sempre - Gabriel Guedes",
+   "tracks": [
+    "songs/santo-pra-sempre_gabriel-guedes/santo-pra-sempre_gabriel-guedes_bass.m4a",
+    "songs/santo-pra-sempre_gabriel-guedes/santo-pra-sempre_gabriel-guedes_drums.m4a",
+    "songs/santo-pra-sempre_gabriel-guedes/santo-pra-sempre_gabriel-guedes_other.m4a"
+   ],
+   "ver": 1797824837,
+   "meta": "songs/santo-pra-sempre_gabriel-guedes/santo-pra-sempre_gabriel-guedes.json",
+   "key": "C#",
+   "bpm": 144
   }
  ]
 }
