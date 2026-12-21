@@ -1,1 +1,17 @@
-{"songs":[]}
+{
+ "songs": [
+  {
+   "id": "cristo+tudo-e-teu_fhop",
+   "name": "Cristo + Tudo É Teu",
+   "tracks": [
+    "songs/cristo%2Btudo-e-teu_fhop/cristo%2Btudo-e-teu_fhop-bass.m4a",
+    "songs/cristo%2Btudo-e-teu_fhop/cristo%2Btudo-e-teu_fhop-drums.m4a",
+    "songs/cristo%2Btudo-e-teu_fhop/cristo%2Btudo-e-teu_fhop-other.m4a"
+   ],
+   "ver": 1797817886,
+   "meta": "songs/cristo%2Btudo-e-teu_fhop/cristo%2Btudo-e-teu_fhop.json",
+   "key": "A",
+   "bpm": 67.5
+  }
+ ]
+}
