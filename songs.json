@@ -1,6 +1,19 @@
 {
  "songs": [
   {
+   "id": "bondade-de-deus_isaias-saad",
+   "name": "Bondade de Deus - Isaias Saad",
+   "tracks": [
+    "songs/bondade-de-deus_isaias-saad/bondade-de-deus_isaias-saad_bass.m4a",
+    "songs/bondade-de-deus_isaias-saad/bondade-de-deus_isaias-saad_drums.m4a",
+    "songs/bondade-de-deus_isaias-saad/bondade-de-deus_isaias-saad_other.m4a"
+   ],
+   "ver": 1797821672,
+   "meta": "songs/bondade-de-deus_isaias-saad/bondade-de-deus_isaias-saad.json",
+   "key": "D",
+   "bpm": 136
+  },
+  {
    "id": "cristo+tudo-e-teu_fhop",
    "name": "Cristo + Tudo É Teu",
    "tracks": [
