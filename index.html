@@ -41,7 +41,7 @@ input[type=text]{background:#000;border:2px solid var(--bd);border-radius:10px;p
 <div class="row card"><span class="mut">Música</span><input id="sname" type="text" placeholder="Nome da música" style="flex:1;min-width:140px;width:auto;background:#000;border:2px solid #444;border-radius:10px;padding:8px;font-size:18px"><button id="exp">⬇ Exportar</button><button id="impb">⬆ Importar</button><input id="imp" type="file" accept=".json,application/json" hidden><span id="msg" class="mut"></span></div>
 <div class="row" id="tabs"><button data-t="culto" class="on">Culto</button><button data-t="rep">Repertórios</button><button data-t="bib">Biblioteca</button><button data-t="aj">Ajustes</button></div>
 <div id="err"></div>
-<div id="t-culto"><div class="card" id="slbar"><div class="row"><select id="slsel" style="flex:1;min-width:150px"></select><button id="slprev">⏮</button><button id="slnext">Próxima ⏭</button></div><div class="row" id="sllist"></div></div></div>
+<div id="t-culto"><div class="card" id="slbar"><div class="row"><select id="slsel" style="flex:1;min-width:150px"></select><button id="slprev">⏮</button><button id="slnext">Próxima ⏭</button></div><div class="row" id="sllist"></div><div class="mut" id="prest"></div></div></div>
 <div id="t-rep" hidden><div class="card"><div class="mut">REPERTÓRIO ATUAL: <b id="slname"></b></div>
 <div class="row"><input id="slnm" type="text" placeholder="Nome do repertório" style="flex:1;min-width:140px;width:auto"><button id="slnew">+ Novo</button><button id="slren">Renomear</button><button id="sldel">Excluir</button></div>
 <div class="row"><select id="sladd" style="flex:1;min-width:160px"></select><button id="sladdb">+ Adicionar música</button></div>
@@ -86,7 +86,7 @@ input[type=text]{background:#000;border:2px solid var(--bd);border-radius:10px;p
 <div class="row" id="secs"></div>
 <div class="row"><button id="loop">⟲ Loop OFF</button><span class="mut">Guia</span><input id="gv" type="range" min="0" max="1.5" step=".01" value="1" style="flex:1"></div>
 <textarea id="sectxt" rows="4" style="width:100%;background:#000;color:#fff;border:2px solid #444;border-radius:10px;padding:8px;font:16px monospace" placeholder="0:00 Intro&#10;0:32 Verso&#10;1:05 Refrão"></textarea></div>
-<div class="card row" style="margin-top:10px"><span class="mut">Qualidade</span><select id="q"><option value="1">Leve (celular)</option><option value="0">Alta (PC)</option></select><span class="mut">Buffer</span><select id="buf"><option>4096</option><option selected>8192</option><option>16384</option></select><span class="mut">vale ao dar Stop e Play</span></div>
+<div class="card row" style="margin-top:10px"><span class="mut">Qualidade</span><select id="q"><option value="1">Leve (celular)</option><option value="0">Alta (PC)</option></select><span class="mut">Buffer</span><select id="buf"><option>4096</option><option selected>8192</option><option>16384</option></select><span class="mut">vale ao dar Stop e Play</span><button id="preb">Pré-carregar</button></div>
 <div class="card" style="margin-top:10px"><div class="mut">FAIXAS (♪ = transpõe)</div><div id="tracks"><div class="mut">Carregue 2 ou mais arquivos de áudio (stems).</div></div></div>
 
 
@@ -159,7 +159,7 @@ setInterval(()=>{if(!ctx||!len)return;const t=pos(),d=len/ctx.sampleRate;
   $('#time').textContent=fmt(t)+' / '+fmt(d);
   if(document.activeElement!==$('#seek'))$('#seek').value=Math.min(1000,t/d*1000)},200);
 $('#files').onchange=async e=>{
-  padFadeOut();slActive=null;curId=null;init();stop();$('#err').textContent='Carregando…';tracks=[];len=0;
+  openSeq++;pre=null;padFadeOut();slActive=null;curId=null;init();stop();preStatus();$('#err').textContent='Carregando…';tracks=[];len=0;
   const fs=[...e.target.files].sort((a,b)=>a.name.localeCompare(b.name));
   try{for(const f of fs){
     const b=await ctx.decodeAudioData(await f.arrayBuffer());
@@ -168,12 +168,19 @@ $('#files').onchange=async e=>{
     tracks.push({name:f.name.replace(/\.[^.]+$/,''),L,R,blob:f,fname:f.name,vol:1,mute:false,solo:false,pitch:!/perc|bat|drum|click|loop/i.test(f.name)})}
     $('#err').textContent=''}catch(x){$('#err').textContent='Erro ao ler áudio: '+x.message}
   render();loadMap();if(pending){applySong(pending);pending=null}};
+const FRIENDLY=[['Bateria',/^(drums?|bateria|perc|percussion|percussao)$/],['Baixo',/^(bass|baixo)$/],['Instrumentos',/^(others?|outros)$/],
+  ['Guitarra',/^(guitars?|guitarra)$/],['Violão',/^(acoustic|violao)$/],['Teclado',/^(piano|keys|keyboards?|teclado)$/],['Pad',/^pads?$/],
+  ['Cordas',/^(strings|cordas)$/],['Voz',/^(vocals?|voz)$/],['Clique',/^(click|metronome|metronomo)$/]];
+function friendly(n){const w=n.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').split(/[^a-z]+/);
+  for(let i=w.length-1;i>=0;i--){const f=FRIENDLY.find(r=>r[1].test(w[i]));if(f)return f[0]}
+  return n}
 function render(){
   const box=$('#tracks');box.innerHTML='';
-  tracks.forEach(t=>{
+  const shown=tracks.map(t=>friendly(t.name));
+  tracks.forEach((t,ti)=>{
     const r=document.createElement('div');r.className='trk';
     r.innerHTML='<b></b><input type="range" min="0" max="1.5" step="0.01">';
-    r.firstChild.textContent=t.name;
+    r.firstChild.textContent=shown.filter(x=>x===shown[ti]).length>1&&shown[ti]!==t.name?shown[ti]+' ('+t.name+')':shown[ti];r.firstChild.title=t.name;
     const v=r.querySelector('input');v.value=t.vol;v.oninput=()=>{t.vol=+v.value;libSync()};
     const mk=(txt,key)=>{const b=document.createElement('button');b.textContent=txt;
       const sync=()=>b.classList.toggle('on',t[key]);sync();
@@ -197,7 +204,7 @@ function mapChanged(){
   let info=' · '+beats.length+' batidas';
   if(iv.length>3){const bpm=60/iv[iv.length>>1];info+=' · ~'+bpm.toFixed(1)+' BPM';$('#ref').value=Math.round(bpm*10)/10;ui()}
   $('#mapinfo').textContent=info;parseSecs()}
-const mkey=()=>'map:'+tracks.map(t=>t.name).join('|');
+const mkey=()=>curId?'map:id:'+curId:'map:'+tracks.map(t=>t.name).join('|');
 function saveMap(){try{localStorage.setItem(mkey(),JSON.stringify({beats,bpb,fb,sec:$('#sectxt').value}))}catch(e){}libSync()}
 function loadMap(){beats=[];try{const m=JSON.parse(localStorage.getItem(mkey()));if(m){beats=m.beats;bpb=m.bpb;fb=m.fb;$('#bpb').value=bpb;$('#fb').value=fb;$('#sectxt').value=m.sec||''}}catch(e){}mapChanged()}
 $('#tap').onpointerdown=e=>{e.preventDefault();if(!rec||!playing)return;
@@ -384,7 +391,7 @@ function renderLib(){const box=$('#lib');box.innerHTML='';
   if(!lib.length){box.innerHTML='<div class="mut">Nenhuma m\u00fasica salva ainda.</div>';return}
   lib.forEach(s=>{const r=document.createElement('div');r.className='row';r.innerHTML='<b style="flex:1;min-width:140px"></b><span class="mut"></span>';
     r.firstChild.textContent=s.name;r.lastChild.textContent=mb(s.size||0)+(s.source==='catalog'?' \u00b7 cat\u00e1logo':' \u00b7 local');
-    const o=document.createElement('button');o.textContent='Abrir';o.onclick=async()=>{if(await openSong(s.id))showTab('culto')};
+    const o=document.createElement('button');o.textContent='Abrir';o.onclick=async()=>{if(await openSong(s.id)){renderSL();showTab('culto')}};
     const d=document.createElement('button');armBtn(d,'Remover',async()=>{try{for(const t of s.tracks)await idbDel('blobs',s.id+'/'+t.name);await idbDel('songs',s.id)}catch(e){}await refreshLib()});
     r.append(o,d);box.append(r)})}
 async function loadCat(){
@@ -411,22 +418,65 @@ function renderCat(){const box=$('#cat');box.innerHTML='';
     const b=document.createElement('button');b.textContent=have?(upd?'Atualizar':'\u2713 Baixada'):'Baixar';b.className=have&&!upd?'on':'';
     b.onclick=async()=>{if(have&&!upd)return;b.disabled=true;try{await download(c,b)}catch(e){catMsg('erro: '+e.message)}b.disabled=false};
     r.append(b);box.append(r)})}
+let pre=null,preOn=true,openSeq=0;
+try{preOn=localStorage.getItem('pre')!=='0'}catch(e){}
+const pause_ms=ms=>new Promise(r=>setTimeout(r,ms));
+const songKey=rec=>rec.id+'|'+rec.at;
+/* espera que termina na hora se o usuário pedir a música (job.rush) */
+const wait=async(job,ms)=>{const end=Date.now()+ms;while(!job.rush&&Date.now()<end)await pause_ms(50)};
+async function decodeSong(rec,stale,gap){ /* gap: pausa entre faixas */
+  const out=[];let n=0;
+  for(const t of rec.tracks){
+    if(gap)await gap(250);if(stale())return null;
+    const bl=await idbGet('blobs',rec.id+'/'+t.name);if(!bl)throw new Error('faixa ausente: '+t.name);
+    const buf=await bl.arrayBuffer();if(stale())return null;
+    const b=await ctx.decodeAudioData(buf);
+    const L=b.getChannelData(0),R=b.numberOfChannels>1?b.getChannelData(1):L;n=Math.max(n,b.length);
+    out.push({name:t.name,L,R,blob:bl,fname:t.fname,vol:1,mute:false,solo:false,pitch:!/perc|bat|drum|click|loop/i.test(t.fname)})}
+  return stale()?null:{tracks:out,len:n}}
+function nextId(){const L=curSL();if(!L||!L.items.length)return null;
+  if(slActive){const i=L.items.indexOf(slActive.it);return i>=0&&L.items[i+1]?L.items[i+1].id:null}
+  return tracks.length?null:L.items[0].id}
+function preStatus(){const o=$('#prest'),s=pre&&lib.find(x=>x.id===pre.id);
+  o.textContent=!s?'':(slActive?'Próxima: ':'Primeira: ')+s.name+({load:' · carregando…',ok:' · pronta ✔',err:' · falhou ao pré-carregar'})[pre.state]}
+function preload(){
+  const id=preOn?nextId():null,s=id&&lib.find(x=>x.id===id);
+  if(!s||id===curId){pre=null;preStatus();return}
+  if(pre&&pre.key===songKey(s)){preStatus();return}
+  const job=pre={id,key:songKey(s),state:'load'};preStatus();
+  job.promise=(async()=>{try{
+      await wait(job,1500);if(pre!==job)return null;
+      init();
+      const rec=await idbGet('songs',id);if(!rec)return null;
+      const d=await decodeSong(rec,()=>pre!==job,ms=>wait(job,ms));
+      if(pre===job){job.state='ok';preStatus()}
+      return d}
+    catch(e){if(pre===job){job.state='err';preStatus()}return null}})()}
 async function openSong(id,it){
+  const seq=++openSeq,stale=()=>seq!==openSeq;
   let rec=null;try{rec=await idbGet('songs',id)}catch(e){}
-  if(!rec){$('#err').textContent='M\u00fasica n\u00e3o est\u00e1 baixada. V\u00e1 em Biblioteca.';return false}
-  padFadeOut();init();stop();slActive=null;curId=null;$('#err').textContent='Carregando\u2026';tracks=[];len=0;
-  try{for(const t of rec.tracks){const bl=await idbGet('blobs',id+'/'+t.name),b=await ctx.decodeAudioData(await bl.arrayBuffer());
-      const L=b.getChannelData(0),R=b.numberOfChannels>1?b.getChannelData(1):L;len=Math.max(len,b.length);
-      tracks.push({name:t.name,L,R,blob:bl,fname:t.fname,vol:1,mute:false,solo:false,pitch:!/perc|bat|drum|click|loop/i.test(t.fname)})}}
-  catch(e){$('#err').textContent='Erro ao abrir: '+e.message;return false}
+  if(stale())return false;
+  if(!rec){$('#err').textContent='Música não está baixada. Vá em Biblioteca.';return false}
+  const same=curId===id&&tracks.length?{tracks:tracks.map(t=>({name:t.name,L:t.L,R:t.R,blob:t.blob,fname:t.fname,vol:1,mute:false,solo:false,pitch:!/perc|bat|drum|click|loop/i.test(t.fname)})),len}:null;
+  const job=pre&&pre.key===songKey(rec)?pre:null;
+  if(!job)pre=null; /* libera a memória antes de decodificar outra */
+  padFadeOut();init();stop();slActive=null;curId=null;tracks=[];len=0;preStatus();
+  $('#err').textContent='Carregando…';
+  let d=same;
+  try{if(!d&&job){job.rush=true;d=await job.promise}
+    if(!d&&!stale()){pre=null;d=await decodeSong(rec,stale)}}
+  catch(e){if(!stale())$('#err').textContent='Erro ao abrir: '+e.message;return false}
+  if(stale()||!d)return false;
+  pre=null;tracks=d.tracks;len=d.len;curId=id;
   $('#err').textContent='';render();loadMap();
   const m=Object.assign({},rec.meta||{});
   if(!(m.beats&&m.beats.length)&&beats.length){m.beats=beats.slice();m.bpb=bpb;m.fb=fb;m.sec=m.sec||$('#sectxt').value}
-  curId=id;applySong(m);
+  applySong(m);
   if(it){shift=it.shift;speed=it.speed;ui()}
-  $('#sname').value=rec.name;return true}
+  $('#sname').value=rec.name;preStatus();return true}
 function fillAdd(){const s=$('#sladd');s.innerHTML='';lib.forEach(x=>s.add(new Option(x.name,x.id)))}
 function renderSL(){
+  setTimeout(preload,0);
   const sel=$('#slsel');sel.innerHTML='';SL.lists.forEach(l=>sel.add(new Option(l.name,l.id)));if(SL.act)sel.value=SL.act;
   const L=curSL();$('#slname').textContent=L?L.name:'\u2014';
   const box=$('#sllist');box.innerHTML='';
@@ -444,10 +494,13 @@ function renderSL(){
     const mv=d=>{const j=i+d;if(j<0||j>=L.items.length)return;[L.items[i],L.items[j]]=[L.items[j],L.items[i]];saveSL();renderSL()};
     mk('\u2191',()=>mv(-1));mk('\u2193',()=>mv(1));
     armBtn(mk('\u2715',()=>{}),'\u2715',()=>{L.items.splice(i,1);saveSL();renderSL()});ed.append(r)})}
+let slPend=null;
 async function openItem(i){const L=curSL();if(!L||!L.items[i])return;const it=L.items[i];
-  if(await openSong(it.id,it))slActive={it};renderSL()}
+  slPend=it;const ok=await openSong(it.id,it);if(slPend!==it)return;slPend=null;
+  if(ok){slActive={it};renderSL()}}
 function slStep(d){const L=curSL();if(!L||!L.items.length)return;
-  let i=slActive?L.items.indexOf(slActive.it)+d:0;openItem(Math.max(0,Math.min(L.items.length-1,i)))}
+  const cur=slPend||(slActive&&slActive.it);
+  let i=cur?L.items.indexOf(cur)+d:0;openItem(Math.max(0,Math.min(L.items.length-1,i)))}
 $('#slsel').onchange=e=>{SL.act=e.target.value;slActive=null;saveSL();renderSL()};
 $('#slprev').onclick=()=>slStep(-1);$('#slnext').onclick=()=>slStep(1);
 $('#slnew').onclick=()=>{const n=$('#slnm').value.trim()||'Repert\u00f3rio '+(SL.lists.length+1),l={id:'sl'+Date.now(),name:n,items:[]};
@@ -456,6 +509,8 @@ $('#slren').onclick=()=>{const L=curSL(),n=$('#slnm').value.trim();if(L&&n){L.na
 armBtn($('#sldel'),'Excluir',()=>{const L=curSL();if(!L)return;SL.lists=SL.lists.filter(x=>x!==L);SL.act=SL.lists[0]?SL.lists[0].id:null;slActive=null;saveSL();renderSL()});
 $('#sladdb').onclick=()=>{const L=curSL(),id=$('#sladd').value;if(!L||!id)return;
   const s=lib.find(x=>x.id===id);L.items.push({id,shift:0,speed:1});saveSL();renderSL()};
+const preUI=()=>{$('#preb').classList.toggle('on',preOn);$('#preb').textContent='Pré-carregar próxima: '+(preOn?'ON':'OFF')};
+$('#preb').onclick=()=>{preOn=!preOn;try{localStorage.setItem('pre',preOn?'1':'0')}catch(e){}preUI();preload()};preUI();
 $('#lsave').onclick=saveLoaded;$('#cup').onclick=loadCat;
 $('#curl').value=localStorage.getItem('curl')||'./songs.json';
 if(!SL.act&&SL.lists[0])SL.act=SL.lists[0].id;
