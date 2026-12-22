@@ -1,12 +1,25 @@
 {
  "songs": [
   {
+   "id": "EuNavegareiGabrielaRocha",
+   "name": "Eu Navegarei - Gabriela Rocha",
+   "tracks": [
+    "songs/EuNavegareiGabrielaRocha/EuNavegareiGabrielaRocha_bass.m4a",
+    "songs/EuNavegareiGabrielaRocha/EuNavegareiGabrielaRocha_drums.m4a",
+    "songs/EuNavegareiGabrielaRocha/EuNavegareiGabrielaRocha_other.m4a"
+   ],
+   "ver": 1797953089,
+   "meta": "songs/EuNavegareiGabrielaRocha/EuNavegareiGabrielaRocha.json",
+   "key": "Abm",
+   "bpm": 140
+  },
+  {
    "id": "JesusEmTuaPresençaMorada",
    "name": "Jesus Em Tua Presença - Morada",
    "tracks": [
-    "songs/JesusEmTuaPresen%C3%A7aMorada/JesusEmTuaPresenlaMoradaBass.m4a",
-    "songs/JesusEmTuaPresen%C3%A7aMorada/JesusEmTuaPresenlaMoradaDrums.m4a",
-    "songs/JesusEmTuaPresen%C3%A7aMorada/JesusEmTuaPresenlaMoradaOther.m4a"
+    "songs/JesusEmTuaPresen%C3%A7aMorada/JesusEmTuaPresenlaMorada_bass.m4a",
+    "songs/JesusEmTuaPresen%C3%A7aMorada/JesusEmTuaPresenlaMorada_drums.m4a",
+    "songs/JesusEmTuaPresen%C3%A7aMorada/JesusEmTuaPresenlaMorada_other.m4a"
    ],
    "ver": 1797913698,
    "meta": "songs/JesusEmTuaPresen%C3%A7aMorada/JesusEmTuaPresenlaMorada.json",
@@ -17,14 +30,27 @@
    "id": "MaravilhosaGraçaPhilWickham",
    "name": "Maravilhosa Graça - Drops",
    "tracks": [
-    "songs/MaravilhosaGra%C3%A7aPhilWickham/MaravilhosaGra%C3%A7aPhilWickhamBass.m4a",
-    "songs/MaravilhosaGra%C3%A7aPhilWickham/MaravilhosaGra%C3%A7aPhilWickhamDrums.m4a",
-    "songs/MaravilhosaGra%C3%A7aPhilWickham/MaravilhosaGra%C3%A7aPhilWickhamOther.m4a"
+    "songs/MaravilhosaGra%C3%A7aPhilWickham/MaravilhosaGra%C3%A7aPhilWickham_bass.m4a",
+    "songs/MaravilhosaGra%C3%A7aPhilWickham/MaravilhosaGra%C3%A7aPhilWickham_drums.m4a",
+    "songs/MaravilhosaGra%C3%A7aPhilWickham/MaravilhosaGra%C3%A7aPhilWickham_other.m4a"
    ],
    "ver": 1797914826,
    "meta": "songs/MaravilhosaGra%C3%A7aPhilWickham/MaravilhosaGra%C3%A7aPhilWickham.json",
    "key": "Bb",
    "bpm": 98
+  },
+  {
+   "id": "MeuPrazerConsagraçãoVimParaAdorarTe",
+   "name": "Meu Prazer + Consagração + Vim Para Adorar-Te - Vitohria Sounds",
+   "tracks": [
+    "songs/MeuPrazerConsagra%C3%A7%C3%A3oVimParaAdorarTe/MeuPrazer%2BConsagra%C3%A7%C3%A3o%2BVimParaAdorarTeVitohriaSounds_bass.m4a",
+    "songs/MeuPrazerConsagra%C3%A7%C3%A3oVimParaAdorarTe/MeuPrazer%2BConsagra%C3%A7%C3%A3o%2BVimParaAdorarTeVitohriaSounds_drums.m4a",
+    "songs/MeuPrazerConsagra%C3%A7%C3%A3oVimParaAdorarTe/MeuPrazer%2BConsagra%C3%A7%C3%A3o%2BVimParaAdorarTeVitohriaSounds_other.m4a"
+   ],
+   "ver": 1797955069,
+   "meta": "songs/MeuPrazerConsagra%C3%A7%C3%A3oVimParaAdorarTe/MeuPrazer%2BConsagra%C3%A7%C3%A3o%2BVimParaAdorarTeVitohriaSounds.json",
+   "key": "E",
+   "bpm": 130
   },
   {
    "id": "bondade-de-deus_isaias-saad",

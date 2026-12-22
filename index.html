@@ -49,7 +49,11 @@ input[type=text]{background:#000;border:2px solid var(--bd);border-radius:10px;p
 <div id="t-bib" hidden><div class="card"><div class="mut">CATÁLOGO ONLINE <span id="cmsg"></span></div>
 <div class="row"><input id="curl" type="text" style="flex:1;min-width:140px;width:auto"><button id="cup">Atualizar</button></div><div id="cat"></div></div>
 <div class="card"><div class="mut">MINHAS MÚSICAS (offline) <span id="lmsg"></span></div>
-<div class="row"><button id="lsave">Salvar música carregada</button></div><div id="lib"></div></div></div>
+<div class="row"><button id="lsave">Salvar música carregada</button></div>
+<div class="mut" style="margin-top:8px">CRIAR MÚSICA SEM STEMS (só clique, guia e pad)</div>
+<div class="row"><input id="vn" type="text" placeholder="Nome da música" style="flex:1;min-width:160px;width:auto"></div>
+<div class="row"><span class="mut">Tom</span><select id="vk"></select><span class="mut">BPM</span><input id="vb" type="number" value="72" min="30" max="300"><span class="mut">Compasso</span><select id="vc"><option value="4">4/4</option><option value="3">3/4</option><option value="6">6/8</option><option value="2">2/4</option></select></div>
+<div class="row"><span class="mut">Duração (min)</span><input id="vd" type="number" value="8" min="1" max="30"><button id="vnew">+ Criar</button></div><div id="lib"></div></div></div>
 <div id="t-aj" hidden></div>
 
 <div class="grid">
@@ -192,6 +196,7 @@ function friendly(n){const w=n.toLowerCase().normalize('NFD').replace(/[\u0300-\
 function render(){
   const box=$('#tracks');box.innerHTML='';
   const shown=tracks.map(t=>friendly(t.name));
+  if(tracks.length&&tracks[0].silent){box.innerHTML='<div class="mut">Música sem stems: só clique, guia e pad.</div>';return}
   tracks.forEach((t,ti)=>{
     const r=document.createElement('div');r.className='trk';
     r.innerHTML='<b></b><input type="range" min="0" max="1.5" step="0.01">';
@@ -405,7 +410,7 @@ let padFollow=true,curId=null,slActive=null,lib=[],cat=[],catBase='',libTimer=0;
 function songData(){return{app:'trilha',v:1,name:$('#sname').value,key:+$('#key').value,shift,ref:+$('#ref').value,speed,bpb,fb,sec:$('#sectxt').value,sig:$('#sigtxt').value,
     beats:beats.map(b=>Math.round(b*10000)/10000),
     click:{acc:clickAcc,on:clickOn,vol:clickVol,snd:sndSel,offMs:coffMs},guideVol:gvol,tapDelay,master:mvol,pad:{root:padRoot,minor:padMinor,vol:padVol,br:padBr},
-    tracks:tracks.map(t=>({name:t.name,vol:t.vol,mute:t.mute,solo:t.solo,pitch:t.pitch}))}}
+    tracks:tracks.filter(t=>!t.silent).map(t=>({name:t.name,vol:t.vol,mute:t.mute,solo:t.solo,pitch:t.pitch}))}}
 $('#pfol').onclick=()=>{padFollow=!padFollow;$('#pfol').classList.toggle('on',padFollow)};
 let SL;try{SL=JSON.parse(localStorage.getItem('sl'))}catch(e){}
 SL=SL&&SL.lists?SL:{act:null,lists:[]};
@@ -442,7 +447,7 @@ async function saveLoaded(){
 function renderLib(){const box=$('#lib');box.innerHTML='';
   if(!lib.length){box.innerHTML='<div class="mut">Nenhuma m\u00fasica salva ainda.</div>';return}
   lib.forEach(s=>{const r=document.createElement('div');r.className='row';r.innerHTML='<b style="flex:1;min-width:140px"></b><span class="mut"></span>';
-    r.firstChild.textContent=s.name;r.lastChild.textContent=mb(s.size||0)+(s.source==='catalog'?' \u00b7 cat\u00e1logo':' \u00b7 local');
+    r.firstChild.textContent=s.name;r.lastChild.textContent=s.source==='virtual'?'sem stems':mb(s.size||0)+(s.source==='catalog'?' \u00b7 cat\u00e1logo':' \u00b7 local');
     const o=document.createElement('button');o.textContent='Abrir';o.onclick=async()=>{if(await openSong(s.id)){renderSL();showTab('culto')}};
     const d=document.createElement('button');armBtn(d,'Remover',async()=>{try{for(const t of s.tracks)await idbDel('blobs',s.id+'/'+t.name);await idbDel('songs',s.id);await dropPcm(s.id);heads.delete(s.id)}catch(e){}await refreshLib()});
     r.append(o,d);box.append(r)})}
@@ -512,7 +517,7 @@ async function warm(){
     let ok=0,bad='';
     for(const id of ids){
       if(!heads.has(id))o.textContent='Preparando músicas: '+ok+' de '+ids.length+' prontas…';
-      try{const rec=await prepare(id);if(rec){await getHead(rec);ok++}}
+      try{if(isVirtual(lib.find(x=>x.id===id))){ok++;continue}const rec=await prepare(id);if(rec){await getHead(rec);ok++}}
       catch(e){bad=(lib.find(x=>x.id===id)||{name:id}).name+': '+(e&&e.name==='QuotaExceededError'?'sem espaço no aparelho':e&&e.message||'erro')}}
     o.textContent=!ids.length?'':bad?'Não consegui preparar '+bad:ok===ids.length?'Todas prontas ✔':ok+' de '+ids.length+' prontas'
   }while(again);
@@ -530,6 +535,19 @@ async function fill(trs){
     if(i<0)return;
     for(const t of trs)if(i<t.c.length&&!t.c[i]){let a=null;try{a=await idbGet('blobs','pcm/'+t.src+'/'+i)}catch(e){}
       t.c[i]=a||new Int16Array(step*t.ch)}}}
+const isVirtual=r=>r&&r.source==='virtual';
+function silentSong(rec){const n=Math.round(rec.dur*ctx.sampleRate);
+  return{len:n,tracks:[{name:'(sem stems)',silent:true,c:[],ch:1,n,step:n+1,vol:0,mute:false,solo:false,pitch:false}]}}
+async function createVirtual(){
+  const name=$('#vn').value.trim(),bpm=+$('#vb').value,min=+$('#vd').value;
+  if(!name)return libMsg('dê um nome para a música');
+  if(!(bpm>=30&&bpm<=300))return libMsg('BPM entre 30 e 300');
+  if(!(min>=1&&min<=30))return libMsg('duração entre 1 e 30 minutos');
+  try{let id=slug(name),k=2;while(await idbGet('songs',id))id=slug(name)+'-'+(k++); /* nunca sobrescreve outra */
+    const dur=min*60,beats=[];for(let i=0;i*60/bpm<dur;i++)beats.push(Math.round(i*600000/bpm)/10000);
+    const meta={app:'trilha',v:1,name,key:+$('#vk').value,ref:bpm,speed:1,shift:0,bpb:+$('#vc').value,fb:1,beats,sec:'',tracks:[]};
+    await idbPut('songs',{id,name,meta,tracks:[],source:'virtual',dur,size:0,at:Date.now(),ver:0});
+    $('#vn').value='';await refreshLib();libMsg('criada ✔ adicione ao repertório')}catch(e){libMsg('erro: '+e.message)}}
 /* reserva: se não der para preparar (ex.: sem espaço), abre do jeito antigo */
 async function decodeSong(rec,stale){
   const out=[];let n=0;
@@ -547,10 +565,11 @@ async function openSong(id,it){
   init();stop();slActive=null;curId=null;tracks=[];len=0;
   let d=null;
   try{
-    if(!pcmOk(rec)){$('#err').textContent='Preparando esta música (só na primeira vez)…';
+    if(isVirtual(rec))d=silentSong(rec);
+    else if(!pcmOk(rec)){$('#err').textContent='Preparando esta música (só na primeira vez)…';
       try{rec=await prepare(id)||rec}catch(e){}}
     if(stale())return false;
-    if(pcmOk(rec)){try{d=fromPcm(rec,await getHead(rec))}catch(e){heads.delete(id)}}
+    if(!d&&pcmOk(rec)){try{d=fromPcm(rec,await getHead(rec))}catch(e){heads.delete(id)}}
     if(!d&&!stale())d=await decodeSong(rec,stale)}
   catch(e){if(!stale())$('#err').textContent='Erro ao abrir: '+e.message;return false}
   if(stale()||!d)return false;
@@ -561,7 +580,8 @@ async function openSong(id,it){
   applySong(m);
   if(it){shift=it.shift;speed=it.speed;ui()}
   $('#sname').value=rec.name;padFollowSong();
-  if(tracks[0].c)fill(tracks);
+  if(isVirtual(rec)){$('#fbpm').value=(rec.meta&&rec.meta.ref)||100;$('#foff').value=0}
+  else if(tracks[0].c)fill(tracks);
   return true}
 function fillAdd(){const s=$('#sladd');s.innerHTML='';lib.forEach(x=>s.add(new Option(x.name,x.id)))}
 function renderSL(){
@@ -598,7 +618,8 @@ $('#slren').onclick=()=>{const L=curSL(),n=$('#slnm').value.trim();if(L&&n){L.na
 armBtn($('#sldel'),'Excluir',()=>{const L=curSL();if(!L)return;SL.lists=SL.lists.filter(x=>x!==L);SL.act=SL.lists[0]?SL.lists[0].id:null;slActive=null;saveSL();renderSL()});
 $('#sladdb').onclick=()=>{const L=curSL(),id=$('#sladd').value;if(!L||!id)return;
   const s=lib.find(x=>x.id===id);L.items.push({id,shift:0,speed:1});saveSL();renderSL()};
-$('#lsave').onclick=saveLoaded;$('#cup').onclick=loadCat;
+$('#lsave').onclick=saveLoaded;
+[...ks.options].forEach(o=>$('#vk').add(new Option(o.text,o.value)));$('#vnew').onclick=createVirtual;$('#cup').onclick=loadCat;
 $('#curl').value=localStorage.getItem('curl')||'./songs.json';
 if(!SL.act&&SL.lists[0])SL.act=SL.lists[0].id;
 showTab('culto');refreshLib();
