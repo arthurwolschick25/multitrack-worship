@@ -86,7 +86,7 @@ input[type=text]{background:#000;border:2px solid var(--bd);border-radius:10px;p
 <div class="row" id="secs"></div>
 <div class="row"><button id="loop">⟲ Loop OFF</button><span class="mut">Guia</span><input id="gv" type="range" min="0" max="1.5" step=".01" value="1" style="flex:1"></div>
 <textarea id="sectxt" rows="4" style="width:100%;background:#000;color:#fff;border:2px solid #444;border-radius:10px;padding:8px;font:16px monospace" placeholder="0:00 Intro&#10;0:32 Verso&#10;1:05 Refrão"></textarea></div>
-<div class="card row" style="margin-top:10px"><span class="mut">Qualidade</span><select id="q"><option value="1">Leve (celular)</option><option value="0">Alta (PC)</option></select><span class="mut">Buffer</span><select id="buf"><option>4096</option><option selected>8192</option><option>16384</option></select><span class="mut">vale ao dar Stop e Play</span><button id="preb">Pré-carregar</button></div>
+<div class="card row" style="margin-top:10px"><span class="mut">Qualidade</span><select id="q"><option value="1">Leve (celular)</option><option value="0">Alta (PC)</option></select><span class="mut">Buffer</span><select id="buf"><option>4096</option><option selected>8192</option><option>16384</option></select><span class="mut">vale ao dar Stop e Play</span></div>
 <div class="card" style="margin-top:10px"><div class="mut">FAIXAS (♪ = transpõe)</div><div id="tracks"><div class="mut">Carregue 2 ou mais arquivos de áudio (stems).</div></div></div>
 
 
@@ -103,6 +103,10 @@ const fmt=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
 const pos=()=>filt[true]?filt[true].sourcePosition/ctx.sampleRate:pausedAt;
 function mkSrc(x){return{extract(t,n,at){
   let c=0;
+  if(x.c){for(let i=0;i<n;i++){const k=at+i;if(k>=x.n)break;const a=x.c[(k/x.step)|0];
+      if(a){const j=(k%x.step)*x.ch;t[2*i]=a[j]/32768;t[2*i+1]=a[j+x.ch-1]/32768}else t[2*i]=t[2*i+1]=0; /* bloco ainda chegando */
+      c++}
+    return c}
   for(let i=0;i<n;i++){const k=at+i;if(k>=x.L.length)break;t[2*i]=x.L[k];t[2*i+1]=x.R[k];c++}
   return c}}}
 function build(frame,keep){
@@ -159,7 +163,7 @@ setInterval(()=>{if(!ctx||!len)return;const t=pos(),d=len/ctx.sampleRate;
   $('#time').textContent=fmt(t)+' / '+fmt(d);
   if(document.activeElement!==$('#seek'))$('#seek').value=Math.min(1000,t/d*1000)},200);
 $('#files').onchange=async e=>{
-  openSeq++;pre=null;padFadeOut();slActive=null;curId=null;init();stop();preStatus();$('#err').textContent='Carregando…';tracks=[];len=0;
+  openSeq++;padFadeOut();slActive=null;curId=null;init();stop();$('#err').textContent='Carregando…';tracks=[];len=0;
   const fs=[...e.target.files].sort((a,b)=>a.name.localeCompare(b.name));
   try{for(const f of fs){
     const b=await ctx.decodeAudioData(await f.arrayBuffer());
@@ -380,11 +384,12 @@ const libMsg=t=>{$('#lmsg').textContent=t?' \u00b7 '+t:''},catMsg=t=>{$('#cmsg')
 async function refreshLib(){try{lib=(await idbAll('songs')).sort((a,b)=>a.name.localeCompare(b.name))}catch(e){lib=[];libMsg('Armazenamento indispon\u00edvel')}renderLib();renderCat();fillAdd();renderSL()}
 function libSync(){clearTimeout(libTimer);libTimer=setTimeout(async()=>{if(!curId)return;try{const r=await idbGet('songs',curId);if(r){r.meta=songData();await idbPut('songs',r)}}catch(e){}},800)}
 async function saveLoaded(){
-  if(!tracks.length||!tracks.every(t=>t.blob))return libMsg('carregue os stems primeiro');
+  if(!tracks.length||!tracks.every(t=>t.blob||t.src))return libMsg('carregue os stems primeiro');
   const name=$('#sname').value.trim();if(!name)return libMsg('d\u00ea um nome na aba Ajustes');
   const id=slug(name);let size=0;libMsg('salvando\u2026');
-  try{for(const t of tracks){await idbPut('blobs',t.blob,id+'/'+t.name);size+=t.blob.size}
-    await idbPut('songs',{id,name,meta:songData(),tracks:tracks.map(t=>({name:t.name,fname:t.fname||t.name})),source:'local',size,at:Date.now(),ver:0});
+  try{const old=await idbGet('songs',id),at=Date.now();
+    for(const t of tracks){const bl=t.blob||await idbGet('blobs',t.src);await idbPut('blobs',bl,id+'/'+t.name);size+=bl.size}
+    await idbPut('songs',{id,name,meta:songData(),tracks:tracks.map(t=>({name:t.name,fname:t.fname||t.name})),source:'local',size,at,ver:0,pcm:old&&old.pcm&&tracks.every(t=>t.src===id+'/'+t.name)?Object.assign(old.pcm,{at}):undefined});heads.delete(id);
     try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
     curId=id;await refreshLib();libMsg('salva \u2714')}catch(e){libMsg('erro: '+e.message)}}
 function renderLib(){const box=$('#lib');box.innerHTML='';
@@ -392,7 +397,7 @@ function renderLib(){const box=$('#lib');box.innerHTML='';
   lib.forEach(s=>{const r=document.createElement('div');r.className='row';r.innerHTML='<b style="flex:1;min-width:140px"></b><span class="mut"></span>';
     r.firstChild.textContent=s.name;r.lastChild.textContent=mb(s.size||0)+(s.source==='catalog'?' \u00b7 cat\u00e1logo':' \u00b7 local');
     const o=document.createElement('button');o.textContent='Abrir';o.onclick=async()=>{if(await openSong(s.id)){renderSL();showTab('culto')}};
-    const d=document.createElement('button');armBtn(d,'Remover',async()=>{try{for(const t of s.tracks)await idbDel('blobs',s.id+'/'+t.name);await idbDel('songs',s.id)}catch(e){}await refreshLib()});
+    const d=document.createElement('button');armBtn(d,'Remover',async()=>{try{for(const t of s.tracks)await idbDel('blobs',s.id+'/'+t.name);await idbDel('songs',s.id);await dropPcm(s.id);heads.delete(s.id)}catch(e){}await refreshLib()});
     r.append(o,d);box.append(r)})}
 async function loadCat(){
   const raw=$('#curl').value.trim()||'./songs.json';try{localStorage.setItem('curl',raw)}catch(e){}
@@ -418,65 +423,102 @@ function renderCat(){const box=$('#cat');box.innerHTML='';
     const b=document.createElement('button');b.textContent=have?(upd?'Atualizar':'\u2713 Baixada'):'Baixar';b.className=have&&!upd?'on':'';
     b.onclick=async()=>{if(have&&!upd)return;b.disabled=true;try{await download(c,b)}catch(e){catMsg('erro: '+e.message)}b.disabled=false};
     r.append(b);box.append(r)})}
-let pre=null,preOn=true,openSeq=0;
-try{preOn=localStorage.getItem('pre')!=='0'}catch(e){}
+/* Cada música é "preparada" uma vez: áudio já aberto, salvo no aparelho em blocos de 10 s.
+   O 1º bloco de cada música do repertório fica na memória, então abre na hora. */
+let openSeq=0;
+const CH_S=10,heads=new Map(),running={};
 const pause_ms=ms=>new Promise(r=>setTimeout(r,ms));
-const songKey=rec=>rec.id+'|'+rec.at;
-/* espera que termina na hora se o usuário pedir a música (job.rush) */
-const wait=async(job,ms)=>{const end=Date.now()+ms;while(!job.rush&&Date.now()<end)await pause_ms(50)};
-async function decodeSong(rec,stale,gap){ /* gap: pausa entre faixas */
+const to16=v=>v>=1?32767:v<=-1?-32768:Math.round(v*32767);
+const dropPcm=id=>tx('blobs','readwrite',o=>o.delete(IDBKeyRange.bound('pcm/'+id+'/','pcm/'+id+'/\uffff')));
+const pcmOk=r=>!!(r&&r.pcm&&ctx&&r.pcm.sr===ctx.sampleRate&&r.pcm.at===r.at);
+function prepare(id){
+  if(!running[id])running[id]=doPrepare(id).finally(()=>{delete running[id]});
+  return running[id]}
+async function doPrepare(id){
+  init();
+  const rec=await idbGet('songs',id);if(!rec)return null;if(pcmOk(rec))return rec;
+  await dropPcm(id);
+  const sr=ctx.sampleRate,step=sr*CH_S,info=[];let n=0;
+  for(const t of rec.tracks){
+    const bl=await idbGet('blobs',id+'/'+t.name);if(!bl)throw new Error('faixa ausente: '+t.name);
+    const b=await ctx.decodeAudioData(await bl.arrayBuffer());
+    const L=b.getChannelData(0),R=b.numberOfChannels>1?b.getChannelData(1):null,ch=R?2:1;
+    for(let i=0;i*step<b.length;i++){const o=i*step,m=Math.min(step,b.length-o),a=new Int16Array(m*ch);
+      for(let k=0;k<m;k++){a[k*ch]=to16(L[o+k]);if(R)a[k*ch+1]=to16(R[o+k])}
+      await idbPut('blobs',a,'pcm/'+id+'/'+t.name+'/'+i);await pause_ms(10)}
+    info.push({name:t.name,ch,n:b.length});n=Math.max(n,b.length)}
+  const cur=await idbGet('songs',id);if(!cur||cur.at!==rec.at)return null;
+  cur.pcm={sr,at:cur.at,len:n,tracks:info};await idbPut('songs',cur);return cur}
+async function getHead(rec){
+  let h=heads.get(rec.id);if(h&&h.at===rec.at)return h;
+  const parts=[];
+  for(const t of rec.pcm.tracks){const a=await idbGet('blobs','pcm/'+rec.id+'/'+t.name+'/0');
+    if(!a)throw new Error('preparo incompleto');parts.push(a)}
+  h={at:rec.at,parts};heads.set(rec.id,h);return h}
+let warming=false,again=false;
+async function warm(){
+  if(warming){again=true;return}warming=true;
+  const o=$('#prest');
+  do{again=false;
+    const L=curSL(),ids=L?[...new Set(L.items.map(i=>i.id))].filter(id=>lib.some(x=>x.id===id)):[];
+    for(const k of [...heads.keys()])if(!ids.includes(k))heads.delete(k);
+    let ok=0,bad='';
+    for(const id of ids){
+      if(!heads.has(id))o.textContent='Preparando músicas: '+ok+' de '+ids.length+' prontas…';
+      try{const rec=await prepare(id);if(rec){await getHead(rec);ok++}}
+      catch(e){bad=(lib.find(x=>x.id===id)||{name:id}).name+': '+(e&&e.name==='QuotaExceededError'?'sem espaço no aparelho':e&&e.message||'erro')}}
+    o.textContent=!ids.length?'':bad?'Não consegui preparar '+bad:ok===ids.length?'Todas prontas ✔':ok+' de '+ids.length+' prontas'
+  }while(again);
+  warming=false}
+const trackObj=(t,extra)=>Object.assign({name:t.name,fname:t.fname,vol:1,mute:false,solo:false,pitch:!/perc|bat|drum|click|loop/i.test(t.fname)},extra);
+function fromPcm(rec,h){const step=rec.pcm.sr*CH_S;
+  return{len:rec.pcm.len,tracks:rec.pcm.tracks.map((p,i)=>{const t=rec.tracks.find(x=>x.name===p.name),c=new Array(Math.ceil(p.n/step));c[0]=h.parts[i];
+    return trackObj(t,{src:rec.id+'/'+p.name,c,ch:p.ch,n:p.n,step})})}}
+/* traz o resto da música para a memória, começando de onde está tocando */
+async function fill(trs){
+  for(;;){
+    if(tracks!==trs)return;
+    const step=trs[0].step,count=Math.ceil(len/step),cur=Math.floor(Math.max(0,pos())*ctx.sampleRate/step);let i=-1;
+    for(let k=0;k<count;k++){const j=(cur+k)%count;if(trs.some(t=>j<t.c.length&&!t.c[j])){i=j;break}}
+    if(i<0)return;
+    for(const t of trs)if(i<t.c.length&&!t.c[i]){let a=null;try{a=await idbGet('blobs','pcm/'+t.src+'/'+i)}catch(e){}
+      t.c[i]=a||new Int16Array(step*t.ch)}}}
+/* reserva: se não der para preparar (ex.: sem espaço), abre do jeito antigo */
+async function decodeSong(rec,stale){
   const out=[];let n=0;
   for(const t of rec.tracks){
-    if(gap)await gap(250);if(stale())return null;
     const bl=await idbGet('blobs',rec.id+'/'+t.name);if(!bl)throw new Error('faixa ausente: '+t.name);
-    const buf=await bl.arrayBuffer();if(stale())return null;
-    const b=await ctx.decodeAudioData(buf);
-    const L=b.getChannelData(0),R=b.numberOfChannels>1?b.getChannelData(1):L;n=Math.max(n,b.length);
-    out.push({name:t.name,L,R,blob:bl,fname:t.fname,vol:1,mute:false,solo:false,pitch:!/perc|bat|drum|click|loop/i.test(t.fname)})}
-  return stale()?null:{tracks:out,len:n}}
-function nextId(){const L=curSL();if(!L||!L.items.length)return null;
-  if(slActive){const i=L.items.indexOf(slActive.it);return i>=0&&L.items[i+1]?L.items[i+1].id:null}
-  return tracks.length?null:L.items[0].id}
-function preStatus(){const o=$('#prest'),s=pre&&lib.find(x=>x.id===pre.id);
-  o.textContent=!s?'':(slActive?'Próxima: ':'Primeira: ')+s.name+({load:' · carregando…',ok:' · pronta ✔',err:' · falhou ao pré-carregar'})[pre.state]}
-function preload(){
-  const id=preOn?nextId():null,s=id&&lib.find(x=>x.id===id);
-  if(!s||id===curId){pre=null;preStatus();return}
-  if(pre&&pre.key===songKey(s)){preStatus();return}
-  const job=pre={id,key:songKey(s),state:'load'};preStatus();
-  job.promise=(async()=>{try{
-      await wait(job,1500);if(pre!==job)return null;
-      init();
-      const rec=await idbGet('songs',id);if(!rec)return null;
-      const d=await decodeSong(rec,()=>pre!==job,ms=>wait(job,ms));
-      if(pre===job){job.state='ok';preStatus()}
-      return d}
-    catch(e){if(pre===job){job.state='err';preStatus()}return null}})()}
+    const b=await ctx.decodeAudioData(await bl.arrayBuffer());if(stale())return null;
+    n=Math.max(n,b.length);
+    out.push(trackObj(t,{src:rec.id+'/'+t.name,L:b.getChannelData(0),R:b.getChannelData(b.numberOfChannels>1?1:0)}))}
+  return{tracks:out,len:n}}
 async function openSong(id,it){
   const seq=++openSeq,stale=()=>seq!==openSeq;
   let rec=null;try{rec=await idbGet('songs',id)}catch(e){}
   if(stale())return false;
   if(!rec){$('#err').textContent='Música não está baixada. Vá em Biblioteca.';return false}
-  const same=curId===id&&tracks.length?{tracks:tracks.map(t=>({name:t.name,L:t.L,R:t.R,blob:t.blob,fname:t.fname,vol:1,mute:false,solo:false,pitch:!/perc|bat|drum|click|loop/i.test(t.fname)})),len}:null;
-  const job=pre&&pre.key===songKey(rec)?pre:null;
-  if(!job)pre=null; /* libera a memória antes de decodificar outra */
-  padFadeOut();init();stop();slActive=null;curId=null;tracks=[];len=0;preStatus();
-  $('#err').textContent='Carregando…';
-  let d=same;
-  try{if(!d&&job){job.rush=true;d=await job.promise}
-    if(!d&&!stale()){pre=null;d=await decodeSong(rec,stale)}}
+  padFadeOut();init();stop();slActive=null;curId=null;tracks=[];len=0;
+  let d=null;
+  try{
+    if(!pcmOk(rec)){$('#err').textContent='Preparando esta música (só na primeira vez)…';
+      try{rec=await prepare(id)||rec}catch(e){}}
+    if(stale())return false;
+    if(pcmOk(rec)){try{d=fromPcm(rec,await getHead(rec))}catch(e){heads.delete(id)}}
+    if(!d&&!stale())d=await decodeSong(rec,stale)}
   catch(e){if(!stale())$('#err').textContent='Erro ao abrir: '+e.message;return false}
   if(stale()||!d)return false;
-  pre=null;tracks=d.tracks;len=d.len;curId=id;
+  tracks=d.tracks;len=d.len;curId=id;
   $('#err').textContent='';render();loadMap();
   const m=Object.assign({},rec.meta||{});
   if(!(m.beats&&m.beats.length)&&beats.length){m.beats=beats.slice();m.bpb=bpb;m.fb=fb;m.sec=m.sec||$('#sectxt').value}
   applySong(m);
   if(it){shift=it.shift;speed=it.speed;ui()}
-  $('#sname').value=rec.name;preStatus();return true}
+  $('#sname').value=rec.name;
+  if(tracks[0].c)fill(tracks);
+  return true}
 function fillAdd(){const s=$('#sladd');s.innerHTML='';lib.forEach(x=>s.add(new Option(x.name,x.id)))}
 function renderSL(){
-  setTimeout(preload,0);
+  setTimeout(warm,0);
   const sel=$('#slsel');sel.innerHTML='';SL.lists.forEach(l=>sel.add(new Option(l.name,l.id)));if(SL.act)sel.value=SL.act;
   const L=curSL();$('#slname').textContent=L?L.name:'\u2014';
   const box=$('#sllist');box.innerHTML='';
@@ -509,8 +551,6 @@ $('#slren').onclick=()=>{const L=curSL(),n=$('#slnm').value.trim();if(L&&n){L.na
 armBtn($('#sldel'),'Excluir',()=>{const L=curSL();if(!L)return;SL.lists=SL.lists.filter(x=>x!==L);SL.act=SL.lists[0]?SL.lists[0].id:null;slActive=null;saveSL();renderSL()});
 $('#sladdb').onclick=()=>{const L=curSL(),id=$('#sladd').value;if(!L||!id)return;
   const s=lib.find(x=>x.id===id);L.items.push({id,shift:0,speed:1});saveSL();renderSL()};
-const preUI=()=>{$('#preb').classList.toggle('on',preOn);$('#preb').textContent='Pré-carregar próxima: '+(preOn?'ON':'OFF')};
-$('#preb').onclick=()=>{preOn=!preOn;try{localStorage.setItem('pre',preOn?'1':'0')}catch(e){}preUI();preload()};preUI();
 $('#lsave').onclick=saveLoaded;$('#cup').onclick=loadCat;
 $('#curl').value=localStorage.getItem('curl')||'./songs.json';
 if(!SL.act&&SL.lists[0])SL.act=SL.lists[0].id;
